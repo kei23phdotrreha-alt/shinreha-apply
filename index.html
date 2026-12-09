@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>セミナー申し込み｜進リハ</title>
+<meta name="claude:search" content="リハビリ職向けセミナーの申し込みアプリの試作。開催中のセミナーを一覧から選び、受講プランと回を選んで申し込み情報を入力すると、料金が自動計算され、完了画面で銀行振込の案内が表示される。白地に臨床ブルーのスマホ向けデザインで、ステップ式の申し込みフォーム。セミナー予約、イベント申込、受講申込フォーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 落ち着いた受付窓口。迷わせない、急かさない。
+   IDEA: セミナーの受付票。日付の大きな見出しと、ミシン目で切れる控え。
+   PICTURE: セミナーカードの一覧そのもの、日付を大きく。完了画面は振込案内の控え。
+   COLOUR and TYPE: 白地、臨床ブルー #1d4e89、コーラル #e4572e は締切・注意だけ。Zen Kaku Gothic New + Noto Sans JP。
+   LAYOUT: 720px幅の1カラム、上に進行ステップ、下に固定の合計＆次へボタン。 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--panel:light-dark(#f3f6fa,#172230);--ink:light-dark(#16202a,#e6edf5);--sub:light-dark(#5a6878,#9aabbd);--line:light-dark(#d9e1ea,#2a3a4d);--pri:light-dark(#1d4e89,#7fb0ec);--on-pri:light-dark(#fff,#0f1720);--soft:light-dark(#e4edf7,#1c3350);--acc:#e4572e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif;line-height:1.2;margin:0;text-wrap:balance}
+a{color:var(--pri)}button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid var(--pri);outline-offset:2px}
+html{scroll-padding-bottom:120px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.note{font-size:13px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:5}
+.hd{display:flex;align-items:center;gap:10px;min-height:56px}
+.back{width:44px;height:44px;border:0;background:none;font-size:22px;border-radius:50%;flex:none}
+.back[hidden]{display:block;visibility:hidden}
+.hd h1{font-size:18px;flex:1}
+.steps{display:flex;gap:4px;padding-bottom:10px}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--line);transition:background .25s}
+.steps i.on{background:var(--pri)}
+.proto{background:var(--soft);font-size:13px;text-align:center;padding:6px 12px}
+</style>
+<div class="proto" id="proto">プレビューです。shinreha.com上で開いたときだけ送信されます。</div>
+<header>
+ <div class="wrap">
+  <div class="hd"><button class="back" id="back" aria-label="戻る" hidden>←</button><h1 id="ttl">セミナーを選ぶ</h1><span class="note">進リハの集い</span></div>
+  <div class="steps" id="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+ </div>
+</header>
+
+<style>
+main.wrap{padding:16px 16px calc(130px + env(safe-area-inset-bottom))}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+.chips button{flex:none;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);font-size:14px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sem{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.sem:hover{border-color:var(--pri)}
+.cal{background:var(--pri);color:var(--on-pri);border-radius:10px;text-align:center;padding:8px 0;align-self:start}
+.cal .m{font-size:12px}.cal .d{font-family:"Zen Kaku Gothic New",sans-serif;font-size:30px;font-weight:700;line-height:1}.cal .w{font-size:12px}
+.sem.live .cal{background:var(--ink)}
+.kind{font-size:12px;color:var(--sub);display:flex;gap:6px;flex-wrap:wrap}
+.kind b{color:var(--pri);font-weight:700}
+.sem h2{font-size:17px;margin:4px 0}
+.meta{font-size:13px;color:var(--sub)}
+.price{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sec{margin:18px 0}
+.sec h3{font-size:16px;margin-bottom:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.opt input{width:20px;height:20px;margin:3px 0 0;flex:none;accent-color:var(--pri)}
+.opt:has(input:checked){border-color:var(--pri);background:var(--soft)}
+.opt .l{flex:1}.opt .p{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt .s{font-size:13px;color:var(--sub)}
+.tag{display:inline-block;font-size:12px;border-radius:4px;padding:0 6px;margin-left:6px;background:var(--panel);color:var(--sub)}
+.tag.vid{background:var(--soft);color:var(--pri)}
+.f{display:grid;gap:4px;margin-bottom:14px}
+.f label{font-size:14px;font-weight:500}
+.f .req{color:var(--acc);font-size:12px;margin-left:4px;white-space:nowrap}
+.f input,.f select,.f textarea{font:inherit;font-size:16px;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.f textarea{min-height:80px}
+.err{color:var(--acc);font-size:13px;min-height:0}
+.box{background:var(--panel);border-radius:14px;padding:16px}
+.dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;font-size:15px;margin:0}
+.dl dt{color:var(--sub)}.dl dd{margin:0}
+</style>
+<main class="wrap" id="app"></main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.bar .wrap{display:flex;align-items:center;gap:12px}
+.sum{flex:1}.sum .n{font-family:"Zen Kaku Gothic New",sans-serif;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.go{min-height:50px;padding:0 26px;border:0;border-radius:12px;background:var(--pri);color:var(--on-pri);font-weight:700}
+.go:disabled{opacity:.45;cursor:default}
+.bar[hidden]{display:none}
+</style>
+<div class="bar" id="bar" hidden><div class="wrap"><div class="sum"><div class="note">お支払い合計（目安）</div><div class="n" id="total">0円</div></div><button class="go" id="go">次へ</button></div></div>
+
+<style>
+.ticket{border:2px solid var(--pri);border-radius:16px;overflow:hidden}
+.ticket .top{background:var(--pri);color:var(--on-pri);padding:18px}
+.ticket .top h2{font-size:22px}
+.ticket .amt{font-family:"Zen Kaku Gothic New",sans-serif;font-size:clamp(40px,10vw,56px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.perf{border-top:2px dashed var(--line);margin:0 14px}
+.ticket .bd{padding:18px}
+.blank{border-bottom:1px solid var(--sub);color:var(--sub);font-size:13px;display:inline-block;min-width:10em}
+.line{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:12px;background:#06c755;color:#fff;text-decoration:none;font-weight:700;margin-top:14px}
+.copy{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;font-size:14px}
+ol.next{padding-left:1.3em;margin:8px 0 0}ol.next li{margin-bottom:6px}
+</style>
+<script>
+{
+/* ================================================================
+   進リハの集い セミナー申し込みアプリ
+   送信先：今のGoogleフォーム（回答が入ると、今の自動返信メールがそのまま届く）
+   ・shinreha.com 上で開いたときだけ実際に送信。それ以外（試作の表示など）は送信しない。
+   ・フォームの選択肢を変えたら、下の opts も一字一句同じ文字に直す。
+   ・直リンク：#o0〜（オンライン）／#face0〜3（シリーズin東京）／#es12（電気刺激実技）／#pub0〜4（出版記念）
+   ================================================================ */
+const LIVE=/(^|\.)shinreha\.com$/.test(location.hostname);
+const BANK='';/* 完了画面にも振込先を出す場合だけ、ここに口座情報を入れる（空ならメールで案内） */
+
+const JOBS=['理学療法士','作業療法士','言語聴覚士','柔道整復師','教員','その他'];
+const YEARS=[...Array(39)].map((_,i)=>String(i+1)).concat('40年以上');
+const SRC=['インターネット検索（Google・Yahooなど）','PT-OT-ST NET','POST','県士会','XPERT','Instagram','YouTube','知人・同僚・上司からの紹介','進リハのメルマガ・LINE','リハビリスクエア（リハスク）','以前に進リハのセミナーを受講したことがある'];
+const RS3=['会員です（動画視聴無料）','会員希望です（動画視聴無料）＊申し込みと同時に案内メールをお送りします','会員ではない'];
+
+const F={
+online:{url:'https://docs.google.com/forms/d/e/1FAIpQLSc6uVmDJ3uOEKw8UNdciecfqWo_p6VKnxdCazrShlX3To9Ttw/formResponse',pages:'0',
+ e:{sem:1860742740,name:1495097572,mail:1536317358,mail2:1442319773,job:1492099501,years:1585919570,org:917926926,video:1533575646,rs:729742539,src:1637102225,memo:1882518906},
+ video:['希望する（1講座あたり＋1,000円）','希望しない'],rs:['会員です','会員希望です（入会のご案内をお送りします）','会員ではない'],
+ opts:[
+'パーキンソン病の在宅リハビリテーション【全2回】12/12（土）・12/19（土）｜7,980円',
+'パーキンソン病の在宅リハビリテーション【在宅生活編のみ】12/12（土）｜4,980円',
+'パーキンソン病の在宅リハビリテーション【非運動症状編のみ】12/19（土）｜4,980円',
+'手指・手関節の評価と治療（オンライン）【全3回】12/5（土）・12/12（土）・12/19（土）｜9,800円',
+'手指・手関節の評価と治療（オンライン）【評価治療編①のみ】12/5（土）｜4,980円',
+'手指・手関節の評価と治療（オンライン）【評価治療編②のみ】12/12（土）｜4,980円',
+'手指・手関節の評価と治療（オンライン）【評価治療編③のみ】12/19（土）｜4,980円',
+'電気刺激療法（TENS・NMESの基礎と応用）【全4回】12/5（土）・12/12（土）・1/10（日）・1/17（日）｜12,800円',
+'電気刺激療法（TENS・NMESの基礎と応用）【応用編のみ】12/5（土）・12/12（土）｜7,980円',
+'電気刺激療法（TENS・NMESの基礎と応用）【基礎編のみ】1/10（日）・1/17（日）｜7,980円',
+'高次脳機能障害の評価と治療【両編】評価編 12/6（日）配信・症例供覧編 12/13（日）ライブ｜7,980円',
+'高次脳機能障害の評価と治療【評価編のみ】12/6（日）配信｜4,980円',
+'高次脳機能障害の評価と治療【症例供覧編のみ】12/13（日）ライブ｜4,980円',
+'ばね指（指の腱鞘炎）の評価と治療（アーカイブ）12/20（日）配信｜6,980円・リハスク会員5,980円',
+'脳卒中の上肢機能障害 評価・治療【全2回】12/24（木）・12/25（金）｜6,980円',
+'脳卒中の上肢機能障害 評価・治療【基礎編のみ】12/24（木）｜4,980円',
+'脳卒中の上肢機能障害 評価・治療【評価治療編のみ】12/25（金）｜4,980円',
+'脳画像の診かた（オンデマンド）【全2回】12/26（土）・12/27（日）配信｜6,980円',
+'脳画像の診かた（オンデマンド）【基礎知識編①のみ】12/26（土）配信｜4,980円',
+'脳画像の診かた（オンデマンド）【基礎知識編②のみ】12/27（日）配信｜4,980円',
+'手指拘縮の評価と治療（アーカイブ）12/29（火）配信｜6,980円・リハスク会員5,980円',
+'脳卒中患者の上肢機能（座位姿勢・リーチ動作）【全2回】1/9（土）・1/16（土）｜6,980円',
+'脳卒中患者の上肢機能（座位姿勢・リーチ動作）【座位姿勢編のみ】1/9（土）｜3,980円',
+'脳卒中患者の上肢機能（座位姿勢・リーチ動作）【リーチ動作編のみ】1/16（土）｜3,980円',
+'橈骨遠位端骨折の評価と治療（アーカイブ）【両編】1/9（土）配信｜7,980円',
+'橈骨遠位端骨折の評価と治療（アーカイブ）【評価編のみ】1/9（土）配信｜4,980円',
+'橈骨遠位端骨折の評価と治療（アーカイブ）【治療編のみ】1/9（土）配信｜4,980円',
+'注意障害のリハビリテーション（アーカイブ）1/10（日）配信｜4,980円・リハスク会員無料',
+'内部障害の病態理解とリスク管理【全2回】DAY1 1/16（土）配信・DAY2 1/17（日）ライブ｜6,980円',
+'内部障害の病態理解とリスク管理【DAY1のみ】1/16（土）配信｜4,980円',
+'内部障害の病態理解とリスク管理【DAY2のみ】1/17（日）ライブ｜4,980円',
+'肩関節周囲炎の評価と治療【全2回】1/16（土）・1/23（土）｜7,980円',
+'肩関節周囲炎の評価と治療【座学編のみ】1/16（土）｜4,980円',
+'肩関節周囲炎の評価と治療【実技編のみ】1/23（土）｜4,980円',
+'筋膜アプローチの評価と治療【全6回】1/19（火）・1/22（金）・1/24（日）・1/26（火）・1/29（金）・1/31（日）｜19,800円',
+'筋膜アプローチの評価と治療【治療編①〜④の4回】1/24（日）・1/26（火）・1/29（金）・1/31（日）｜15,800円',
+'筋膜アプローチの評価と治療【概要編のみ】1/19（火）｜4,980円',
+'筋膜アプローチの評価と治療【評価触診編のみ】1/22（金）｜4,980円',
+'筋膜アプローチの評価と治療【治療編①のみ】1/24（日）｜4,980円',
+'筋膜アプローチの評価と治療【治療編②のみ】1/26（火）｜4,980円',
+'筋膜アプローチの評価と治療【治療編③のみ】1/29（金）｜4,980円',
+'筋膜アプローチの評価と治療【治療編④のみ】1/31（日）｜4,980円',
+'胸郭・骨盤の評価と治療【全3回】2/6（土）・2/13（土）・2/20（土）｜9,800円',
+'胸郭・骨盤の評価と治療【骨盤編のみ】2/6（土）｜3,980円',
+'胸郭・骨盤の評価と治療【胸郭編のみ】2/13（土）｜3,980円',
+'胸郭・骨盤の評価と治療【基本動作編のみ】2/20（土）｜3,980円',
+'認知機能（アーカイブ）2/7（日）配信｜4,980円・リハスク会員無料',
+'脳卒中の車椅子選定と移乗動作【全2回】2/13（土）・2/20（土）｜6,980円',
+'脳卒中の車椅子選定と移乗動作【車椅子・座位姿勢編のみ】2/13（土）｜3,980円',
+'脳卒中の車椅子選定と移乗動作【移乗動作編のみ】2/20（土）｜3,980円',
+'脳卒中の歩行再建【全2回】2/20（土）・2/27（土）｜7,980円',
+'脳卒中の歩行再建【第1回のみ】2/20（土）｜4,980円',
+'脳卒中の歩行再建【第2回のみ】2/27（土）｜4,980円',
+'OTに必要な急性期リスク管理（アーカイブ）3/14（日）配信｜6,980円・リハスク会員無料']},
+face:{url:'https://docs.google.com/forms/d/e/1FAIpQLScu-ySUKXTl5iMFBkuCBo05X6tzNJTtGD7mZO3w4aknFek_2w/formResponse',pages:'0,1',
+ title:'明日から臨床で結果の出せるシリーズセミナー in東京',place:'東京・人形町（PIECEs）',time:'9:00〜12:00（受付8:50〜）',
+ e:{sem:1633175198,mode:35087799,name:2076386108,mail:770473061,mail2:1339861453,job:1396991956,org:2041239978,years:1027902854,video:692357069,rs:1657957329,src:1807644157,memo:1067819684},
+ pe:[{name:841047784,mail:2127913527,mail2:1955469078,job:1362876542,org:968028091,years:1995122351,video:1973373767,rs:1317581336}],
+ mode:['ペア割なし（1人で申し込む・9,800円）','ペア割あり（2人で申し込む・1人8,800円）＊ペアの方の情報は最後のページで入力'],
+ video:['希望する（+2,000円）','希望しない'],rs:RS3,
+ opts:['12/20（日）手指・手関節編','1/24（日）肩関節・基礎編','2/7（日）上肢筋膜編','3/28（日）体幹・下肢編']},
+es:{url:'https://docs.google.com/forms/d/e/1FAIpQLScdvX5nxC09F5llbkkCdK8aZS0RCSNng63l-Uvj1CAQYhaa5g/formResponse',pages:'0',
+ title:'手で覚える、電気刺激療法。基礎から実践まで3時間 in東京',date:'12/13（日）',place:'東京・人形町（PIECEs）',time:'9:00〜12:00（受付8:50〜）',
+ e:{name:1907297350,org:1771348997,job:1633921989,mail:197429232,mail2:1238447252,cnt:1455544957,video:620028074,rs:992406128,join:164601322,src:1406181617,memo:23864686,contra:525769904,agree:2111471931},
+ cnt:['1名（12,800円）','2名（11,800円） お一人様1,000円お得','3名（10,800円） お一人様2,000円お得','4名（9,800円） お一人様3,000円お得'],
+ video:['希望する（+2,000円）','希望しない'],rs:['会員です（動画視聴無料）','会員ではない'],join:['はい','いいえ'],
+ contra:['心臓疾患がない、またはペースメーカー等の体内植込型医療機器を使用していない','悪性腫瘍がない（または疑いがない）','妊娠していない','感染症・有熱性疾患・結核性疾患・急性疾患がない','血圧異常がない（重度の高血圧症を含む）','皮膚知覚障害がない（糖尿病・神経症・温度感覚喪失・麻痺など）','電極貼付部位の皮膚に異常がない（感染・傷・かぶれ等）','極度の衰弱状態にない・安静を必要とする状態でない'],
+ agree:['実技は参加者同士で電気刺激を体験する形式であることを理解し、同意します','上記の禁忌事項を自己確認した上で参加することに同意します','セミナー中・後に体調の変化があった場合は速やかにスタッフへ申し出ることに同意します','当日、紙の誓約書に署名することを了承します','自己責任において参加することを誓約します']},
+pub:{url:'https://docs.google.com/forms/d/e/1FAIpQLSd689CDcLWklxG27XNR5bsDheI0zEmB0-88omYA0q7XogaibA/formResponse',pages:'0,1',
+ title:'『脳血管障害と運動器障害における上肢機能の評価と治療』出版記念セミナー',
+ e:{sem:1633175198,mode:35087799,video:1649725871,rs:1643863447,pay:898196963,name:2076386108,mail:770473061,mail2:1339861453,job:1396991956,org:2041239978,years:1027902854,src:1892472521,memo:1067819684,cnt:1875360846},
+ pe:[{name:841047784,mail:2127913527,mail2:1955469078,job:1362876542,org:968028091,years:1995122351,video:1973373767,rs:1317581336},
+     {name:1444696963,mail:908150775,mail2:874923863,job:2125194824,org:1205317102,years:1546611048,video:748157957,rs:1385299145}],
+ mode:['1講座を申し込む（お一人様）','複数講座をまとめて申し込む（お一人様・複数講座割）','1講座をグループで申し込む（グループ割・2〜4名）'],
+ cnt:['2名（9,300円）お一人様500円お得','3名（8,800円）お一人様1,000円お得','4名（8,800円）お一人様1,000円お得'],
+ video:['希望する（対面講座は1講座あたり+2,000円、オンライン講座は1講座あたり+1,000円）','希望しない'],rs:RS3,pay:['一括','分割'],
+ opts:['1/31：関節モビライゼーション・筋膜間滑走セミナーin横浜','2/27：運動療法セミナーin横浜','3/7：フロッシングセミナーin横浜','1/30：上肢機能と食事動作セミナー（オンライン）','2/14：課題指向型訓練・電気刺激セミナー（オンライン）'],
+ info:[{n:'関節モビライゼーションと筋膜間滑走へのアプローチ',face:1,t:'9:30〜12:30',p:'横浜'},{n:'運動療法の基礎から実践まで（肩・肘・前腕・手関節・手指）',face:1,t:'9:30〜12:30',p:'横浜'},{n:'はじめて学ぶ上肢のフロッシング',face:1,t:'9:30〜12:30',p:'横浜'},{n:'上肢機能からひも解く食事動作の臨床推論',face:0,t:'20:30〜22:00'},{n:'エビデンスに基づいた脳卒中後の上肢機能アプローチ',face:0,t:'20:30〜22:00'}]}};
+
+/* ---------- 日付・選択肢の読み取り ---------- */
+const WD='日月火水木金土';
+const now=new Date();now.setHours(0,0,0,0);
+const toDate=(m,d)=>{let y=now.getFullYear();const t=new Date(y,m-1,d);if(t-now>183*864e5)t.setFullYear(y-1);else if(now-t>183*864e5)t.setFullYear(y+1);return t};
+const datesIn=s=>[...s.matchAll(/(\d{1,2})\/(\d{1,2})[（：]/g)].map(m=>toDate(+m[1],+m[2]));
+function parse(label,i){
+ const [head,priceTxt='']=label.split('｜');const b=head.indexOf('【');let name,plan,rest;
+ if(b>=0){name=head.slice(0,b);const e=head.indexOf('】');plan=head.slice(b+1,e);rest=head.slice(e+1)}
+ else{const m=head.search(/\s?(DAY\d\s)?\d{1,2}\/\d{1,2}（/);name=head.slice(0,m).trim();plan='';rest=head.slice(m)}
+ const price=+(priceTxt.match(/[\d,]+(?=円)/)||['0'])[0].replace(/,/g,'');
+ return {i,name:name.trim(),plan:plan||'受講',when:rest.trim(),price,extra:priceTxt.replace(/^[\d,]+円・?/,''),dates:datesIn(rest),arch:/アーカイブ|オンデマンド/.test(name)||(/配信/.test(rest)&&!/ライブ/.test(rest))}}
+const items=F.online.opts.map(parse);
+const groups=[];
+items.forEach(it=>{let g=groups.find(x=>x.name===it.name);if(!g){g={k:'online',id:'o'+groups.length,name:it.name,items:[],fmt:it.arch?'アーカイブ':'オンライン'};groups.push(g)}g.items.push(it)});
+groups.forEach(g=>{const ds=g.items.flatMap(x=>x.dates);g.first=new Date(Math.min(...ds));g.min=Math.min(...g.items.map(x=>x.price));g.n=Math.max(...g.items.map(x=>x.dates.length))});
+F.face.opts.forEach((l,i)=>{const d=datesIn(l)[0];if(d>=now)groups.push({k:'face',id:'face'+i,fi:i,name:l.replace(/^.*?）/,'')+'（対面実技・3時間）',fmt:'対面',first:d,min:9800,tags:[F.face.place,'シリーズセミナー in東京'],sub:'ペア割 1人8,800円　9:00〜12:00'})});
+{const d=toDate(12,13);if(d>=now)groups.push({k:'es',id:'es12',name:F.es.title,fmt:'対面',first:d,min:12800,tags:[F.es.place,'機器体験つき'],sub:'2〜4名のグループ割あり　9:00〜12:00'})}
+F.pub.opts.forEach((l,i)=>{const d=datesIn(l)[0],x=F.pub.info[i];if(d>=now)groups.push({k:'pub',id:'pub'+i,fi:i,name:x.n,fmt:x.face?'対面':'オンライン',first:d,min:x.face?9800:4980,tags:[x.face?x.p:'Zoom','出版記念'],sub:(x.face?'グループ割・セット割あり　':'セット割あり　')+x.t})});
+
+/* ---------- 状態 ---------- */
+const yen=n=>n.toLocaleString('ja-JP')+'円';
+const md=d=>(d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+let st={view:'list',filter:'すべて',g:null,pick:null,sel:[],mode:0,cnt:1,pay:0,f:{},ps:[{},{}],chk:[],agree:[]};
+try{const s=JSON.parse(localStorage.getItem('shinreha-apply-me')||'null');if(s)st.f=s}catch(e){}
+const mem=o=>o.rs!==undefined&&o.rs!==''&&(st.g&&st.g.k==='es'?+o.rs===0:+o.rs<2);
+const wantV=o=>o.video==='0'&&!mem(o);
+const pubMode=()=>st.sel.length>1?1:(st.mode?2:0);
+const extras=()=>{const g=st.g;if(!g)return 0;if(g.k==='face')return st.mode?1:0;if(g.k==='pub'&&pubMode()===2)return Math.min(st.cnt-1,2);return 0};
+function total(){
+ const g=st.g;if(!g)return 0;let t=0;
+ if(g.k==='online'){if(st.pick===null)return 0;const it=items[st.pick];t=it.price;
+  if(mem(st.f)&&/リハスク会員/.test(it.extra)){const m=it.extra.match(/リハスク会員([\d,]+)円/);t=m?+m[1].replace(/,/g,''):0}
+  return t+(wantV(st.f)?1000:0)}
+ if(g.k==='face'){const n=st.sel.length;return n*(st.mode?8800:9800)*(st.mode?2:1)+(wantV(st.f)?2000*n:0)+(st.mode&&wantV(st.ps[0])?2000*n:0)}
+ if(g.k==='es')return [12800,11800,10800,9800][st.cnt-1]*st.cnt+(wantV(st.f)?2000:0);
+ const fN=st.sel.filter(i=>F.pub.info[i].face).length,oN=st.sel.length-fN,vid=fN*2000+oN*1000;
+ if(pubMode()===2){t=(st.cnt===2?9300:8800)*st.cnt+(wantV(st.f)?vid:0);for(let i=0;i<extras();i++)if(wantV(st.ps[i]))t+=vid;return t}
+ t=fN===3&&oN===2?29800:(fN===3?24800:fN*9800)+(oN===2?8800:oN*4980);
+ return t+(wantV(st.f)?vid:0)}
+
+function setHead(t,step){$('ttl').textContent=t;$('back').hidden=st.view==='list';document.querySelectorAll('#steps i').forEach((e,i)=>e.classList.toggle('on',i<step))}
+function setBar(show,label,ok){$('bar').hidden=!show;$('total').textContent=yen(total());$('go').textContent=label;$('go').disabled=!ok}
+
+/* ---------- 1 一覧 ---------- */
+function vList(){
+ setHead('セミナーを選ぶ',1);setBar(false);
+ const chips=['すべて','オンライン','アーカイブ','対面'];
+ const key=g=>(g.items?g.items.flatMap(x=>x.dates):[g.first]).filter(d=>d>=now).sort((a,b)=>a-b)[0]||g.first;
+ const list=groups.filter(g=>st.filter==='すべて'||g.fmt===st.filter).map(g=>[g,key(g)]).sort((a,b)=>(+a[1]+(a[1]<now?1e13:0))-(+b[1]+(b[1]<now?1e13:0)));
+ $('app').innerHTML=`<div class="chips">${chips.map(t=>`<button data-f="${t}" class="${t===st.filter?'on':''}">${t}</button>`).join('')}</div>`+
+ list.map(([g,d])=>`<button class="sem ${g.fmt==='対面'?'live':''}" data-g="${g.id}"><div class="cal"><div class="m">${d.getMonth()+1}月</div><div class="d">${d.getDate()}</div><div class="w">${WD[d.getDay()]}曜</div></div><div><div class="kind"><b>${g.fmt}</b>${(g.tags||(g.n>1?['全'+g.n+'回']:[])).map(t=>`<span>${esc(t)}</span>`).join('')}</div><h2>${esc(g.name)}</h2><div class="meta"><span class="price">${yen(g.min)}${g.k==='online'?'〜':''}</span>${g.sub?'　'+esc(g.sub):''}</div></div></button>`).join('')+
+ `<p class="note">各セミナーの内容は <a href="https://www.shinreha.com/seminars">進リハの集いのホームページ</a> でご覧いただけます。</p>`;
+}
+
+/* ---------- 2 受講内容 ---------- */
+const opt=(type,name,val,on,label,sub,right,dis)=>`<label class="opt" ${dis?'style="opacity:.45"':''}><input type="${type}" name="${name}" value="${val}" ${on?'checked':''} ${dis?'disabled':''}><span class="l">${label}${sub?`<div class="s">${sub}</div>`:''}</span>${right||''}</label>`;
+const ready=()=>{const g=st.g;return g.k==='online'?st.pick!==null:g.k==='es'?true:st.sel.length>0};
+function vPick(){
+ const g=st.g;setHead('受講内容を選ぶ',2);
+ let h=`<div class="kind"><b>${g.fmt}</b>${(g.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}</div><h2 style="font-size:22px;margin:6px 0">${esc(g.name)}</h2>`;
+ if(g.k==='online'){
+  h+=`<div class="sec"><h3>受講プラン</h3>${g.items.map(x=>{const pv=x.dates.length&&x.dates.every(d=>d<now),part=x.dates.some(d=>d<now);return opt('radio','pick',x.i,st.pick===x.i,esc(x.plan),esc(x.when)+(x.extra?'<br>'+esc(x.extra):''),(x.arch?'':pv?'<span class="tag vid">動画で受講</span>':part?'<span class="tag vid">一部動画</span>':'')+`<span class="p">${yen(x.price)}</span>`)}).join('')}
+  <p class="note">開催済みの回は動画でご受講いただけます。ライブの回も、ご希望があればいつでも動画受講に切り替えられます。</p></div>`;
+ }else if(g.k==='face'){
+  h+=`<div class="meta">${md(g.first)} ${F.face.time}／${F.face.title}</div><div class="sec"><h3>受講する編（ほかの編も一緒に申し込めます）</h3>${F.face.opts.map((l,i)=>{const d=datesIn(l)[0];return opt('checkbox','sel',i,st.sel.includes(i),md(d)+' '+esc(l.replace(/^.*?）/,'')),d<now?'開催済み':'',`<span class="p">${yen(9800)}</span>`,d<now)}).join('')}</div>
+  <div class="sec"><h3>申込方法</h3>${opt('radio','mode',0,!st.mode,'1人で申し込む','1講座 9,800円')+opt('radio','mode',1,st.mode,'ペア割（2人で申し込む）','1人あたり 8,800円／1講座')}</div>`;
+ }else if(g.k==='es'){
+  h+=`<div class="meta">${F.es.date} ${F.es.time}／${F.es.place}／定員10名</div><div class="sec"><h3>受講人数（グループ割）</h3>${[12800,11800,10800,9800].map((p,i)=>opt('radio','cnt',i+1,st.cnt===i+1,(i+1)+'名',`1人あたり ${yen(p)}（機器体験代を含む）`,`<span class="p">${yen(p*(i+1))}</span>`)).join('')}</div>
+  <p class="note">お申し込み時に、使用機器（IVES・IVES Pro）の禁忌事項の確認と参加同意をお願いしています。</p>`;
+ }else{
+  const P=F.pub;
+  h+=`<div class="meta">${P.title}</div><div class="sec"><h3>受講する講座（複数選択でセット割）</h3>${P.opts.map((l,i)=>{const x=P.info[i],d=datesIn(l)[0];return opt('checkbox','sel',i,st.sel.includes(i),md(d)+' '+esc(x.n),(x.face?'対面・'+x.p:'オンライン')+'　'+x.t,`<span class="p">${yen(x.face?9800:4980)}</span>`,d<now)}).join('')}
+  <p class="note">セット割：対面3回 24,800円／オンライン2回 8,800円／全5回 29,800円（分割払い可）</p></div>`;
+  if(st.sel.length===1&&P.info[st.sel[0]].face)h+=`<div class="sec"><h3>申込方法</h3>${opt('radio','mode',0,!st.mode,'1人で申し込む','9,800円')+opt('radio','mode',1,st.mode,'グループで申し込む（2〜4名）','2名 1人9,300円／3名以上 1人8,800円')}${st.mode?`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px">${[2,3,4].map(n=>opt('radio','cnt',n,st.cnt===n,n+'名','')).join('')}</div>`:''}</div>`;
+  if(st.sel.length>1)h+=`<div class="sec"><h3>お支払い</h3>${opt('radio','pay',0,!st.pay,'一括','')+opt('radio','pay',1,st.pay,'分割','詳細はメールでご案内します')}</div>`;
+ }
+ $('app').innerHTML=h;setBar(true,'次へ',ready());
+}
+
+/* ---------- 3 お客様情報 ---------- */
+const pre=o=>o===st.f?'f':'p'+st.ps.indexOf(o);
+const objOf=s=>s==='f'?st.f:st.ps[+s.slice(1)];
+function field(o,k,l,t,req,opts){const v=o[k]??'',id=pre(o)+'-'+k,at=`id="${id}" data-k="${k}" data-o="${pre(o)}"`;
+ return `<div class="f"><label for="${id}">${l}${req?'<span class="req">必須</span>':''}</label>${t==='select'?`<select ${at}><option value="">選んでください</option>${opts.map((x,i)=>`<option value="${i}" ${String(i)===String(v)?'selected':''}>${esc(x)}</option>`).join('')}</select>`:t==='area'?`<textarea ${at}>${esc(v)}</textarea>`:`<input ${at} type="${t}" value="${esc(v)}" ${t==='email'?'inputmode="email" autocomplete="email"':''}>`}<div class="err" id="e-${id}"></div></div>`}
+function radios(o,k,l,opts){const v=o[k]??'',id=pre(o)+'-'+k;return `<div class="f"><label>${l}<span class="req">必須</span></label>${opts.map((x,i)=>`<label class="opt"><input type="radio" name="${id}" data-k="${k}" data-o="${pre(o)}" value="${i}" ${String(i)===String(v)?'checked':''}><span class="l">${esc(x)}</span></label>`).join('')}<div class="err" id="e-${id}"></div></div>`}
+function checks(arr,name,title,opts){return `<div class="f"><label>${title}<span class="req">必須</span></label>${opts.map((x,i)=>`<label class="opt"><input type="checkbox" name="${name}" value="${i}" ${arr.includes(i)?'checked':''}><span class="l">${esc(x)}</span></label>`).join('')}<div class="err" id="e-${name}"></div></div>`}
+function person(o,title){const k=st.g.k,vl=k==='online'?'復習動画（1講座あたり＋1,000円）':k==='pub'?'復習動画（1講座あたり 対面＋2,000円／オンライン＋1,000円）':'復習動画（＋2,000円）';
+ return (title?`<h3 style="font-size:17px;margin:22px 0 10px">${title}</h3>`:'')+
+ field(o,'name','お名前','text',1)+field(o,'mail','メールアドレス','email',1)+(o===st.f?`<p class="note" style="margin:-8px 0 12px">パソコンのメールアドレスをおすすめします（携帯のアドレスでは届かないことがあります）。</p>`:'')+
+ field(o,'job','職種','select',1,JOBS)+(k==='es'?'':field(o,'years','経験年数（何年目）','select',1,YEARS))+field(o,'org','所属している病院・施設','text',1)+
+ radios(o,'video',vl,['希望する','希望しない'])+
+ (k==='es'?radios(o,'rs','リハビリスクエア（リハスク）会員ですか？',['会員です（復習動画は無料）','会員ではない'])+radios(o,'join','リハスクへの入会を希望されますか？（はいの場合は申込フォームをお送りします）',['はい','いいえ'])
+  :radios(o,'rs','リハビリスクエア（リハスク）会員ですか？',['会員です（復習動画は無料）','会員希望です（入会のご案内をお送りします）','会員ではない']))}
+const memoReq=()=>st.g.k==='es'&&st.cnt>1||st.g.k==='pub'&&pubMode()===2&&st.cnt===4;
+function vForm(){
+ setHead('お客様情報',3);const g=st.g,n=extras();
+ let h=person(st.f,n||g.k==='es'&&st.cnt>1?'お申し込みの方（代表者）':'')+
+ `<div class="f"><label for="f-src">進リハの集いのセミナーを最初に知ったきっかけ<span class="req">必須</span></label><select id="f-src" data-k="src" data-o="f"><option value="">選んでください</option>${SRC.concat('その他').map((x,i)=>`<option value="${i}" ${String(i)===String(st.f.src??'')?'selected':''}>${esc(x)}</option>`).join('')}</select><div class="err" id="e-f-src"></div></div>
+ <div class="f" id="srcOther" ${String(st.f.src)===String(SRC.length)?'':'hidden'}><label for="f-srcx">その他の内容</label><input id="f-srcx" data-k="srcx" data-o="f" type="text" value="${esc(st.f.srcx||'')}"></div>`;
+ h+=field(st.f,'memo',g.k==='es'&&st.cnt>1?`ご一緒に参加される方のお名前（${st.cnt-1}名）・備考`:memoReq()?'4人目の方のお名前・備考':'ご意見・ご質問（任意）','area',memoReq());
+ for(let i=0;i<n;i++)h+=person(st.ps[i],g.k==='face'?'ペアの方':(i+2)+'人目の方');
+ if(g.k==='es')h+=`<h3 style="font-size:17px;margin:22px 0 6px">禁忌事項の確認（使用機器：IVES・IVES Pro・ESPURGE）</h3><p class="note">ご一緒に参加される方も含めて、該当しない項目をすべて選んでください。該当するものがある場合は、お申し込み前に進リハLINEへご相談ください。</p>`+checks(st.chk,'chk','該当しない項目',F.es.contra)+checks(st.agree,'agree','参加同意事項（すべて確認してください）',F.es.agree);
+ h+=`<input type="text" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">`;
+ $('app').innerHTML=h;setBar(true,'確認へ',true);
+}
+function valid(){
+ let ok=true;const g=st.g;
+ const chk=o=>['name','mail','job','org','video','rs'].concat(g.k==='es'?['join']:['years']).forEach(k=>{const v=String(o[k]??'').trim();let m='';if(!v)m=['video','rs','job','years','join'].includes(k)?'選んでください':'入力してください';else if(k==='mail'&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))m='メールアドレスの形をご確認ください';const e=$('e-'+pre(o)+'-'+k);if(e)e.textContent=m;if(m)ok=false});
+ chk(st.f);for(let i=0;i<extras();i++)chk(st.ps[i]);
+ const s=$('e-f-src');if(st.f.src===undefined||st.f.src===''){s.textContent='選んでください';ok=false}else s.textContent='';
+ $('e-f-memo').textContent='';if(memoReq()&&!String(st.f.memo||'').trim()){$('e-f-memo').textContent='入力してください';ok=false}
+ if(g.k==='es'){const a=st.chk.length<F.es.contra.length,b=st.agree.length<F.es.agree.length;$('e-chk').textContent=a?'すべての項目の確認が必要です。該当するものがある場合はご相談ください':'';$('e-agree').textContent=b?'すべての項目に同意が必要です':'';if(a||b)ok=false}
+ if(!ok){const f=document.querySelector('.err:not(:empty)');f&&f.closest('.f').scrollIntoView({block:'center'})}return ok}
+
+/* ---------- 4 確認・送信 ---------- */
+function lines(){const g=st.g;
+ if(g.k==='online'){const it=items[st.pick];return [['セミナー',g.name],['プラン',it.plan],['日程',it.when]]}
+ if(g.k==='face')return [['セミナー',F.face.title],['受講する編',st.sel.map(i=>F.face.opts[i]).join('\n')],['申込方法',st.mode?'ペア割（2人）':'1人'],['会場・時間',F.face.place+'　'+F.face.time]];
+ if(g.k==='es')return [['セミナー',F.es.title],['日時・会場',F.es.date+' '+F.es.time+'　'+F.es.place],['受講人数',st.cnt+'名']];
+ return [['セミナー',F.pub.title],['受講する講座',st.sel.map(i=>F.pub.opts[i]).join('\n')],['申込方法',F.pub.mode[pubMode()]+(pubMode()===2?'　'+st.cnt+'名':'')]].concat(st.sel.length>1?[['お支払い',F.pub.pay[st.pay]]]:[])}
+function summary(){const rows=lines().concat([['復習動画',st.f.video==='0'?'希望する':'希望しない'],['お名前',`${st.f.name||''}（${JOBS[st.f.job]||''}）`],['メール',st.f.mail||'']]);for(let i=0;i<extras();i++)rows.push([st.g.k==='face'?'ペアの方':(i+2)+'人目の方',st.ps[i].name||'']);
+ return `<dl class="dl">${rows.map(r=>`<dt>${r[0]}</dt><dd style="white-space:pre-line;overflow-wrap:anywhere">${esc(r[1])}</dd>`).join('')}</dl>`}
+function vConfirm(){setHead('内容の確認',4);$('app').innerHTML=`<div class="box">${summary()}</div><p class="note" style="margin-top:12px">合計は目安です。正式な受講料と振込先は、送信後すぐに届く自動返信メールでご案内します。</p><div class="err" id="sendErr" role="alert"></div>`;setBar(true,'申し込む',true)}
+function body(){
+ const g=st.g,X=F[g.k],E=X.e,q=new URLSearchParams(),a=(k,v)=>{if(k!==undefined&&v!==undefined&&v!=='')q.append('entry.'+k,v)};
+ const per=(o,E)=>{a(E.name,o.name.trim());a(E.mail,o.mail.trim());a(E.mail2,o.mail.trim());a(E.job,JOBS[o.job]);a(E.years,YEARS[o.years]);a(E.org,o.org.trim());a(E.video,X.video[o.video]);a(E.rs,X.rs[o.rs]);if(E.join!==undefined)a(E.join,X.join[o.join])};
+ if(g.k==='online')a(E.sem,X.opts[st.pick]);
+ if(g.k==='face'){st.sel.forEach(i=>a(E.sem,X.opts[i]));a(E.mode,X.mode[st.mode])}
+ if(g.k==='es')a(E.cnt,X.cnt[st.cnt-1]);
+ if(g.k==='pub'){st.sel.forEach(i=>a(E.sem,X.opts[i]));a(E.mode,X.mode[pubMode()]);a(E.pay,X.pay[st.sel.length>1?st.pay:0]);if(pubMode()===2)a(E.cnt,X.cnt[st.cnt-2])}
+ per(st.f,E);
+ const f=st.f;if(+f.src===SRC.length){a(E.src,'__other_option__');a(E.src+'.other_option_response',(f.srcx||'').trim()||'その他')}else a(E.src,SRC[f.src]);
+ a(E.memo,(f.memo||'').trim());
+ for(let i=0;i<extras();i++)per(st.ps[i],X.pe[i]);
+ if(g.k==='es'){st.chk.forEach(i=>a(E.contra,X.contra[i]));st.agree.forEach(i=>a(E.agree,X.agree[i]))}
+ q.append('fvv','1');q.append('pageHistory',X.pages);return {url:X.url,q}}
+async function submit(){
+ if($('hp')&&$('hp').value){st.view='done';render();return}
+ const b=$('go');b.disabled=true;b.textContent='送信中…';
+ try{if(LIVE){const {url,q}=body();await fetch(url,{method:'POST',mode:'no-cors',body:q})}
+  try{const{name,mail,job,years,org,rs}=st.f;localStorage.setItem('shinreha-apply-me',JSON.stringify({name,mail,job,years,org,rs}))}catch(e){}
+  st.view='done';render()}
+ catch(e){$('sendErr').textContent='送信できませんでした。通信環境をご確認のうえ、もう一度お試しください。解決しない場合は進リハLINEまたはメールでご連絡ください。';b.disabled=false;b.textContent='申し込む'}
+}
+
+/* ---------- 完了 ---------- */
+function vDone(){
+ setHead('お申し込み完了',4);setBar(false);const face=st.g.fmt==='対面';
+ $('app').innerHTML=`<div class="ticket"><div class="top"><div class="note" style="color:inherit;opacity:.85">お申し込みありがとうございます</div><h2>お振込のご案内</h2><div class="amt">${yen(total())}<span style="font-size:16px;font-weight:500">（目安）</span></div></div>
+ <div class="bd"><p style="margin:0 0 10px">受講料と振込先を記載したメールを <b style="overflow-wrap:anywhere">${esc(st.f.mail)}</b> にお送りしました。</p>
+ ${BANK?`<dl class="dl"><dt>振込先</dt><dd style="white-space:pre-line">${esc(BANK)}</dd></dl>`:''}
+ <p class="note">メールが届かない場合は、迷惑メールフォルダをご確認のうえ、進リハLINEへご連絡ください。</p></div>
+ <div class="perf"></div>
+ <div class="bd"><h3 style="font-size:16px">このあとの流れ</h3><ol class="next"><li>メール記載の口座へ、<b>7日以内</b>にお振り込みください（振込手数料はご負担ください）。</li><li>お振り込み後、進リハLINEに「お名前・セミナー名・振り込みしました」とお送りください。</li><li>開催が近づきましたら、${face?'会場や持ち物':'ZoomのURLや資料'}のご案内をメールでお送りします。</li></ol>
+ <a class="line" href="https://line.me/R/ti/p/%40see4075x">進リハLINEで振込を連絡する</a>
+ <p class="note">LINE ID：@see4075x　／　メール：shin.reha.tudoi@gmail.com</p></div></div>
+ <div class="box" style="margin-top:14px">${summary()}</div>
+ <p style="text-align:center"><button class="copy" id="again">ほかのセミナーも見る</button></p>`;
+}
+
+/* ---------- 動作 ---------- */
+function openG(g){st.g=g;st.f.memo="";st.ps=[{},{}];st.pick=null;st.sel=g.fi!==undefined?[g.fi]:[];st.mode=0;st.cnt=g.k==='pub'?2:1;st.pay=0;st.chk=[];st.agree=[];st.view='pick'}
+function render(){({list:vList,pick:vPick,form:vForm,confirm:vConfirm,done:vDone})[st.view]();window.scrollTo(0,0)}
+const order=['list','pick','form','confirm'];
+$('back').addEventListener('click',()=>{const i=order.indexOf(st.view);st.view=i>0?order[i-1]:'list';if(st.view==='list')history.replaceState(null,'',location.pathname);render()});
+$('go').addEventListener('click',()=>{if(st.view==='pick')st.view='form';else if(st.view==='form'){if(!valid())return;st.view='confirm'}else if(st.view==='confirm'){submit();return}render()});
+$('app').addEventListener('click',e=>{
+ const f=e.target.closest('[data-f]');if(f){st.filter=f.dataset.f;vList();return}
+ const g=e.target.closest('[data-g]');if(g){openG(groups.find(x=>x.id===g.dataset.g));history.replaceState(null,'','#'+st.g.id);render();return}
+ if(e.target.id==='again'){st.view='list';st.g=null;history.replaceState(null,'',location.pathname);render()}
+});
+$('app').addEventListener('change',e=>{
+ const t=e.target,v=+t.value;
+ if(t.name==='pick'){st.pick=v;setBar(true,'次へ',true);return}
+ if(t.name==='sel'){st.sel=[...document.querySelectorAll('input[name=sel]:checked')].map(x=>+x.value);if(st.g.k==='pub'){st.mode=0;vPick()}else setBar(true,'次へ',ready());return}
+ if(t.name==='mode'){st.mode=v;if(st.g.k==='pub'&&st.cnt<2)st.cnt=2;vPick();return}
+ if(t.name==='cnt'){st.cnt=v;setBar(true,'次へ',ready());return}
+ if(t.name==='pay'){st.pay=v;return}
+ if(t.name==='chk'||t.name==='agree'){st[t.name]=[...document.querySelectorAll(`input[name=${t.name}]:checked`)].map(x=>+x.value);return}
+ if(t.dataset.k){objOf(t.dataset.o)[t.dataset.k]=t.value;const er=$('e-'+t.dataset.o+'-'+t.dataset.k);if(er)er.textContent='';
+  if(t.id==='f-src')$('srcOther').hidden=+t.value!==SRC.length;$('total').textContent=yen(total())}
+});
+$('app').addEventListener('input',e=>{const t=e.target;if(t.dataset.k&&t.type!=='radio')objOf(t.dataset.o)[t.dataset.k]=t.value});
+if(LIVE)$('proto').hidden=true;
+const hs=location.hash.slice(1),g0=groups.find(x=>x.id===hs)||(hs==='face'?groups.find(x=>x.k==='face'):null);if(g0)openG(g0);
+render();
+}
+</script>
+</body>
+</html>
